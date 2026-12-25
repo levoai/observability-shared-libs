@@ -45,8 +45,10 @@ func matchAJPMagicAt(input memview.MemView, offset int64) bool {
 	return false
 }
 
+// hasPartialAJPMagic reports whether the unsearched part of input ends in the
+// first byte of an AJP magic.
 func hasPartialAJPMagic(input memview.MemView, searchStart int64) bool {
-	if input.Len()-searchStart != 1 {
+	if input.Len() <= searchStart {
 		return false
 	}
 	last := input.GetByte(input.Len() - 1)
@@ -56,4 +58,9 @@ func hasPartialAJPMagic(input memview.MemView, searchStart int64) bool {
 		}
 	}
 	return false
+}
+
+// isKnownAJPType reports whether b is one of the AJP/1.3 message types.
+func isKnownAJPType(b byte) bool {
+	return b >= ajpForwardRequestType && b <= ajpCPingRequestType
 }

@@ -81,7 +81,9 @@ func acceptAJP(input memview.MemView, isEnd bool, allowed map[byte]struct{}, rol
 			if hasPartialAJPMagic(input, searchStart) {
 				return akinet.NeedMoreData, input.Len() - 1
 			}
-			return akinet.NeedMoreData, searchStart
+			// Nothing here can become AJP. Asking for more data would make the
+			// caller buffer the whole connection for as long as it stays open.
+			return akinet.Reject, input.Len()
 		}
 
 		headerLen := int64(len(magic)) + 2
@@ -94,6 +96,18 @@ func acceptAJP(input memview.MemView, isEnd bool, allowed map[byte]struct{}, rol
 
 		length := int64(input.GetUint16(idx + int64(len(magic))))
 		total := idx + headerLen + length
+
+		// The magic bytes also occur in unrelated data ("AB" is plain text), so
+		// check the message type before waiting for up to 64 KB of payload.
+		if length == 0 {
+			searchStart = idx + 1
+			continue
+		}
+		if input.Len() > idx+headerLen && !isKnownAJPType(input.GetByte(idx+headerLen)) {
+			searchStart = idx + 1
+			continue
+		}
+
 		if input.Len() < total {
 			if isEnd {
 				return akinet.Reject, input.Len()
